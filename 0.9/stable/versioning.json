@@ -1,0 +1,30 @@
+{
+  "buildTime": "2026-12-27T18:38:07.455Z",
+  "builtWith": {
+    "toolchain": "1.0.0-alpha.95",
+    "types": "1.0.0-alpha.95"
+  },
+  "repository": {
+    "name": "MangaDex Extensions (0.9)",
+    "description": "Paperback extension for MangaDex."
+  },
+  "sources": [
+    {
+      "name": "MangaDex",
+      "description": "Extension that pulls content from mangadex.org.",
+      "version": "1.0.0",
+      "icon": "icon.png",
+      "language": "multi",
+      "contentRating": "SAFE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [],
+      "developers": [],
+      "id": "MangaDex"
+    }
+  ]
+}
