@@ -72,7 +72,20 @@ export type PageMetadata = {
   offset: number;
 };
 
+// Maps the IDs of the picked tags to whether titles must or must not have them
+export type TagSelection = Record<string, "included" | "excluded">;
+
+export type SearchMetadata = {
+  tags?: TagSelection;
+  matchAnyTag?: boolean;
+};
+
 type LocalizedString = Record<string, string | undefined>;
+
+type ApiTag = {
+  id: string;
+  attributes: { name: LocalizedString; group: string };
+};
 
 type ApiRelationship = {
   id: string;
@@ -89,7 +102,7 @@ export type ApiManga = {
     status?: string | null;
     contentRating?: string | null;
     originalLanguage?: string | null;
-    tags?: { id: string; attributes: { name: LocalizedString; group: string } }[] | null;
+    tags?: ApiTag[] | null;
   };
   relationships?: ApiRelationship[] | null;
 };
@@ -105,6 +118,11 @@ export type ApiMangaList = {
 export type ApiMangaDetails = {
   result: string;
   data?: ApiManga | null;
+};
+
+export type ApiTagList = {
+  result: string;
+  data?: ApiTag[] | null;
 };
 
 export type ApiChapter = {

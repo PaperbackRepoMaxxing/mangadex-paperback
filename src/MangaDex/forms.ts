@@ -1,13 +1,16 @@
 import {
+  AdvancedSearchForm,
   closureSelector,
   Form,
   Section,
   SelectRow,
   ToggleRow,
+  TriStateSelectRow,
   type FormSectionElement,
+  type TagSection,
 } from "@paperback/types";
 
-import { LANGUAGES } from "./models";
+import { LANGUAGES, type SearchMetadata, type TagSelection } from "./models";
 
 export function getLanguages(): string[] {
   return (Application.getState("languages") as string[] | undefined) ?? ["en"];
@@ -96,5 +99,60 @@ export class SettingsForm extends Form {
         }),
       ]),
     ];
+  }
+}
+
+export class SearchForm extends AdvancedSearchForm {
+  private tags: TagSelection;
+  private matchAnyTag: boolean;
+
+  constructor(
+    metadata: SearchMetadata | undefined,
+    private tagSections: TagSection[],
+  ) {
+    super();
+    this.tags = metadata?.tags ?? {};
+    this.matchAnyTag = metadata?.matchAnyTag ?? false;
+  }
+
+  override getSections(): FormSectionElement<unknown>[] {
+    return [
+      Section(
+        { id: "tags", footer: "Tags can be included or excluded." },
+        this.tagSections.map((section) => {
+          const ids = new Set(section.tags.map((tag) => tag.id));
+
+          return TriStateSelectRow(section.id, {
+            title: section.title,
+            layout: "flow",
+            value: Object.fromEntries(Object.entries(this.tags).filter(([id]) => ids.has(id))),
+            items: section.tags,
+            allowExclusion: true,
+            allowEmptySelection: true,
+            onValueChange: closureSelector(this, section.id, async (value) => {
+              // Each row only knows its own tags, so the ones of the other rows are kept
+              const otherTags = Object.entries(this.tags).filter(([id]) => !ids.has(id));
+              this.tags = { ...Object.fromEntries(otherTags), ...value };
+              this.reloadForm();
+            }),
+          });
+        }),
+      ),
+      Section("matching", [
+        ToggleRow("matchAnyTag", {
+          title: "Match Any Included Tag",
+          subtitle: "Otherwise titles need all of them",
+          value: this.matchAnyTag,
+          onValueChange: closureSelector(this, "matchAnyTag", async (value) => {
+            this.matchAnyTag = value;
+            this.reloadForm();
+          }),
+        }),
+      ]),
+    ];
+  }
+
+  override getSearchQueryMetadata(): SearchMetadata {
+    return { tags: this.tags, matchAnyTag: this.matchAnyTag };
   }
 }
