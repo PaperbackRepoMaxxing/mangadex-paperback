@@ -1,4 +1,4 @@
-import { ContentRating, type MangaInfo } from "@paperback/types";
+import { ContentRating, type MangaInfo, type TagSection } from "@paperback/types";
 
 import { getDataSaver } from "./forms";
 import type {
@@ -7,6 +7,7 @@ import type {
   ApiManga,
   ApiMangaDetails,
   ApiMangaList,
+  ApiTagList,
   ParsedChapterFeed,
   ParsedTitleList,
 } from "./models";
@@ -102,6 +103,32 @@ export function parseMangaDetails(body: string): MangaInfo {
       .map((group) => ({ ...group, tags: group.tags.map(({ id, title }) => ({ id, title })) }))
       .filter((group) => group.tags.length > 0),
   };
+}
+
+export function parseTags(body: string): TagSection[] {
+  const json = JSON.parse(body) as ApiTagList;
+  if (json.result !== "ok" || !Array.isArray(json.data)) {
+    throw new Error("No tag list found in the response");
+  }
+
+  const tags = json.data
+    .map((tag) => {
+      const title = tag.attributes?.name?.en ?? Object.values(tag.attributes?.name ?? {})[0];
+      if (!tag.id || !title) throw new Error("Tag without an ID or name in the list");
+
+      return { id: tag.id, title, group: tag.attributes.group };
+    })
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+  return [
+    { id: "genre", title: "Genres" },
+    { id: "theme", title: "Themes" },
+    { id: "format", title: "Formats" },
+    { id: "content", title: "Content Warnings" },
+  ].map((section) => ({
+    ...section,
+    tags: tags.filter((tag) => tag.group === section.id).map(({ id, title }) => ({ id, title })),
+  }));
 }
 
 export function parseChapterFeed(body: string): ParsedChapterFeed {

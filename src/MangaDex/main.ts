@@ -1,5 +1,6 @@
 import {
   DiscoverSectionType,
+  type AdvancedSearchForm,
   type Chapter,
   type ChapterDetails,
   type DiscoverSection,
@@ -13,7 +14,7 @@ import {
   type SourceManga,
 } from "@paperback/types";
 
-import { getLanguages, getOnlyWithChapters, getShowAdult, SettingsForm } from "./forms";
+import { getLanguages, getOnlyWithChapters, getShowAdult, SearchForm, SettingsForm } from "./forms";
 import {
   ADULT_RATINGS,
   API,
@@ -24,9 +25,16 @@ import {
   UUID_REGEX,
   type PageMetadata,
   type ParsedChapter,
+  type SearchMetadata,
 } from "./models";
 import { mainRateLimiter, makeRequest } from "./network";
-import { parseChapterFeed, parseChapterPages, parseMangaDetails, parseTitleList } from "./parsers";
+import {
+  parseChapterFeed,
+  parseChapterPages,
+  parseMangaDetails,
+  parseTags,
+  parseTitleList,
+} from "./parsers";
 import type pbconfig from "./pbconfig";
 
 const ALL_RATINGS = [...SAFE_RATINGS, ...ADULT_RATINGS];
@@ -94,8 +102,14 @@ export class MangaDexExtension implements ExtensionImpl<typeof pbconfig> {
     return SORTING_OPTIONS;
   }
 
+  async getAdvancedSearchForm(query: SearchQuery<SearchMetadata>): Promise<AdvancedSearchForm> {
+    const body = await makeRequest({ url: `${API}/manga/tag`, method: "GET" });
+
+    return new SearchForm(query.metadata, parseTags(body));
+  }
+
   async getSearchResults(
-    query: SearchQuery<Record<string, never>>,
+    query: SearchQuery<SearchMetadata>,
     metadata: PageMetadata | undefined,
     sortingOption: SortingOption | undefined,
   ): Promise<PagedResults<SearchResultItem>> {
@@ -114,7 +128,14 @@ export class MangaDexExtension implements ExtensionImpl<typeof pbconfig> {
         sortingOption?.id ??
         (title ? "order[relevance]=desc" : "order[latestUploadedChapter]=desc");
       const search = title ? `&title=${encodeURIComponent(title)}` : "";
-      url = this.mangaListUrl(`${sort}&offset=${offset}${search}`, getOnlyWithChapters());
+      const tags = Object.entries(query.metadata?.tags ?? {})
+        .map(([id, state]) => `&${state}Tags[]=${id}`)
+        .join("");
+      const tagsMode = `&includedTagsMode=${query.metadata?.matchAnyTag ? "OR" : "AND"}`;
+      url = this.mangaListUrl(
+        `${sort}&offset=${offset}${search}${tags}${tagsMode}`,
+        getOnlyWithChapters(),
+      );
     }
 
     const body = await makeRequest({ url, method: "GET" });
